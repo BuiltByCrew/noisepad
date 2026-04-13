@@ -1,0 +1,1752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Noise Pad — Ambient Sound Mixer</title>
+<meta name="description" content="A browser-based ambient noise mixer. Blend rain, café, forest, fire, white noise, ocean, thunder, and keyboard sounds using draggable faders. Save and share your mix as a URL.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://noisepad.builtbycrew.online/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Noise Pad — Ambient Sound Mixer">
+<meta property="og:description" content="Blend layered soundscapes with steampunk-style faders. Share your perfect mix as a URL.">
+<meta property="og:url" content="https://noisepad.builtbycrew.online/">
+<meta property="og:site_name" content="BuiltByCrew">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Noise Pad — Ambient Sound Mixer">
+<meta name="twitter:description" content="Blend layered soundscapes with steampunk-style faders. Share your perfect mix as a URL.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%231a1208'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23b87333' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23d4a843'/%3E%3Cpath d='M16 6v4M16 22v4M6 16h4M22 16h4' stroke='%23b87333' stroke-width='1.5'/%3E%3C/svg%3E">
+<style>
+  /* ============================================================
+     TOKENS & RESET
+  ============================================================ */
+  :root {
+    --walnut:      #1a1208;
+    --walnut-mid:  #231809;
+    --walnut-lite: #2e2010;
+    --walnut-surf: #3a2814;
+    --brass:       #b87333;
+    --brass-lite:  #d4954a;
+    --brass-dim:   #7a4d22;
+    --copper:      #d4a843;
+    --copper-lite: #f0c860;
+    --copper-dim:  #9a7530;
+    --verdigris:   #4a8c7a;
+    --text-bright: #f5deb3;
+    --text-mid:    #c8a06a;
+    --text-dim:    #7a5535;
+    --amber:       #e8890a;
+    --amber-glow:  rgba(232,137,10,0.25);
+    --shadow:      rgba(0,0,0,0.7);
+    --rivet:       radial-gradient(circle at 35% 35%, #c8a06a 0%, #7a4d22 55%, #3a2814 100%);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { font-size: 16px; }
+
+  body {
+    background-color: var(--walnut);
+    background-image:
+      repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 3px,
+        rgba(26,18,8,0.4) 3px,
+        rgba(26,18,8,0.4) 4px
+      ),
+      repeating-linear-gradient(
+        90deg,
+        transparent,
+        transparent 3px,
+        rgba(26,18,8,0.4) 3px,
+        rgba(26,18,8,0.4) 4px
+      );
+    color: var(--text-bright);
+    font-family: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    cursor: default;
+    user-select: none;
+  }
+
+  /* ============================================================
+     HEADER PLATE
+  ============================================================ */
+  .header-plate {
+    position: relative;
+    background: linear-gradient(180deg, #2e2010 0%, #1a1208 100%);
+    border-bottom: 3px solid var(--brass);
+    padding: 20px 24px 16px;
+    text-align: center;
+    overflow: hidden;
+    animation: plateSlide 0.8s cubic-bezier(0.22,1,0.36,1) both;
+  }
+
+  @keyframes plateSlide {
+    from { opacity: 0; transform: translateY(-20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .header-plate::before,
+  .header-plate::after {
+    content: '';
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 6px;
+    background: linear-gradient(180deg, var(--copper) 0%, var(--brass) 50%, var(--copper-dim) 100%);
+  }
+  .header-plate::before { left: 0; }
+  .header-plate::after  { right: 0; }
+
+  /* Decorative gear motifs */
+  .gear-deco {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    opacity: 0.18;
+    width: 80px;
+    height: 80px;
+  }
+  .gear-deco.left  { left: 30px; }
+  .gear-deco.right { right: 30px; }
+
+  .app-title {
+    font-family: 'Palatino Linotype', Palatino, Georgia, serif;
+    font-size: clamp(1.6rem, 4vw, 2.6rem);
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--copper);
+    text-shadow:
+      0 0 20px rgba(212,168,67,0.6),
+      0 2px 4px rgba(0,0,0,0.8);
+    line-height: 1;
+  }
+
+  .app-subtitle {
+    font-family: 'Courier New', 'Courier', monospace;
+    font-size: clamp(0.6rem, 1.5vw, 0.78rem);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--text-mid);
+    margin-top: 6px;
+  }
+
+  .ornament {
+    display: inline-block;
+    color: var(--brass);
+    margin: 0 12px;
+    font-size: 1.1em;
+  }
+
+  /* ============================================================
+     MASTER CONTROLS BAR
+  ============================================================ */
+  .master-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 14px 20px;
+    background: linear-gradient(180deg, #231809 0%, #1e1508 100%);
+    border-bottom: 2px solid var(--brass-dim);
+    animation: plateSlide 0.9s 0.1s cubic-bezier(0.22,1,0.36,1) both;
+  }
+
+  .master-section {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--walnut-surf);
+    border: 1px solid var(--brass-dim);
+    border-radius: 4px;
+    padding: 8px 16px;
+    box-shadow: inset 0 1px 3px rgba(0,0,0,0.5), 0 1px 0 rgba(212,168,67,0.1);
+  }
+
+  .master-label {
+    font-family: 'Courier New', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  /* Play/Pause button */
+  .play-btn {
+    position: relative;
+    background: linear-gradient(145deg, #3a2814 0%, #231809 100%);
+    border: 2px solid var(--brass);
+    border-radius: 50%;
+    width: 56px;
+    height: 56px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    box-shadow:
+      0 0 0 3px var(--walnut),
+      0 0 0 5px var(--brass-dim),
+      0 4px 12px rgba(0,0,0,0.6),
+      inset 0 1px 0 rgba(212,168,67,0.2);
+    overflow: hidden;
+  }
+
+  .play-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 35% 35%, rgba(212,168,67,0.15) 0%, transparent 70%);
+  }
+
+  .play-btn:hover {
+    border-color: var(--copper);
+    box-shadow:
+      0 0 0 3px var(--walnut),
+      0 0 0 5px var(--copper-dim),
+      0 6px 20px rgba(0,0,0,0.7),
+      0 0 30px rgba(232,137,10,0.25),
+      inset 0 1px 0 rgba(212,168,67,0.3);
+    transform: scale(1.05);
+  }
+
+  .play-btn:active { transform: scale(0.96); }
+
+  .play-btn svg {
+    width: 22px;
+    height: 22px;
+    fill: var(--copper);
+    position: relative;
+    z-index: 1;
+    transition: transform 0.15s;
+    filter: drop-shadow(0 0 6px rgba(212,168,67,0.5));
+  }
+
+  .play-btn.playing svg { filter: drop-shadow(0 0 10px rgba(212,168,67,0.8)); }
+
+  /* Master volume */
+  .master-vol-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .master-vol-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 140px;
+    height: 6px;
+    background: linear-gradient(90deg, var(--brass) var(--val, 80%), var(--walnut-lite) var(--val, 80%));
+    border-radius: 3px;
+    outline: none;
+    cursor: pointer;
+    border: 1px solid var(--brass-dim);
+    box-shadow: inset 0 1px 3px rgba(0,0,0,0.5);
+  }
+
+  .master-vol-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, var(--copper-lite) 0%, var(--copper) 40%, var(--brass) 100%);
+    border: 2px solid var(--copper-dim);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.6), 0 0 8px rgba(212,168,67,0.3);
+    cursor: pointer;
+    transition: box-shadow 0.15s, transform 0.1s;
+  }
+  .master-vol-slider::-webkit-slider-thumb:hover {
+    box-shadow: 0 2px 10px rgba(0,0,0,0.7), 0 0 16px rgba(212,168,67,0.5);
+    transform: scale(1.15);
+  }
+  .master-vol-slider::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, var(--copper-lite) 0%, var(--copper) 40%, var(--brass) 100%);
+    border: 2px solid var(--copper-dim);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.6);
+    cursor: pointer;
+  }
+
+  .master-vol-readout {
+    font-family: 'Courier New', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    color: var(--amber);
+    text-shadow: 0 0 8px var(--amber-glow);
+  }
+
+  /* Copy link button */
+  .copy-btn {
+    background: linear-gradient(145deg, var(--brass-dim) 0%, #4a2e10 100%);
+    border: 1.5px solid var(--brass);
+    border-radius: 4px;
+    color: var(--copper-lite);
+    font-family: 'Courier New', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 8px 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.5), inset 0 1px 0 rgba(212,168,67,0.15);
+    white-space: nowrap;
+  }
+
+  .copy-btn:hover {
+    background: linear-gradient(145deg, #6a3e1a 0%, #3a2010 100%);
+    border-color: var(--copper);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.6), 0 0 20px rgba(212,168,67,0.2), inset 0 1px 0 rgba(212,168,67,0.25);
+    transform: translateY(-1px);
+  }
+
+  .copy-btn:active { transform: scale(0.96) translateY(0); }
+
+  .copy-btn.copied {
+    background: linear-gradient(145deg, var(--verdigris) 0%, #2a5a4a 100%);
+    border-color: #6abca8;
+    color: #a0e8d8;
+    box-shadow: 0 0 20px rgba(74,140,122,0.4);
+  }
+
+  /* ============================================================
+     VU METER STATUS
+  ============================================================ */
+  .vu-bar-wrap {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .vu-segment {
+    width: 6px;
+    height: 14px;
+    border-radius: 1px;
+    background: var(--walnut-lite);
+    border: 1px solid var(--walnut-surf);
+    transition: background 0.08s;
+  }
+
+  /* ============================================================
+     CHANNEL GRID
+  ============================================================ */
+  .channels-wrapper {
+    padding: 24px 16px 12px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  .channels-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 14px;
+  }
+
+  /* ============================================================
+     INDIVIDUAL CHANNEL STRIP
+  ============================================================ */
+  .channel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: linear-gradient(180deg, #2e2010 0%, #1e1508 100%);
+    border: 1px solid var(--brass-dim);
+    border-radius: 6px;
+    padding: 12px 8px 14px;
+    gap: 10px;
+    box-shadow:
+      0 4px 16px rgba(0,0,0,0.6),
+      inset 0 1px 0 rgba(212,168,67,0.1),
+      inset 0 -1px 0 rgba(0,0,0,0.3);
+    position: relative;
+    transition: border-color 0.3s, box-shadow 0.3s;
+    animation: channelIn 0.6s cubic-bezier(0.22,1,0.36,1) both;
+    cursor: default;
+  }
+
+  .channel:nth-child(1) { animation-delay: 0.1s; }
+  .channel:nth-child(2) { animation-delay: 0.15s; }
+  .channel:nth-child(3) { animation-delay: 0.2s; }
+  .channel:nth-child(4) { animation-delay: 0.25s; }
+  .channel:nth-child(5) { animation-delay: 0.3s; }
+  .channel:nth-child(6) { animation-delay: 0.35s; }
+  .channel:nth-child(7) { animation-delay: 0.4s; }
+  .channel:nth-child(8) { animation-delay: 0.45s; }
+
+  @keyframes channelIn {
+    from { opacity: 0; transform: translateY(24px) scale(0.95); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .channel.active {
+    border-color: var(--brass);
+    box-shadow:
+      0 4px 20px rgba(0,0,0,0.7),
+      0 0 30px rgba(184,115,51,0.15),
+      inset 0 1px 0 rgba(212,168,67,0.2),
+      inset 0 -1px 0 rgba(0,0,0,0.3);
+  }
+
+  /* Corner rivet ornaments */
+  .channel::before,
+  .channel::after {
+    content: '';
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--rivet);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.5);
+  }
+  .channel::before { top: 6px; left: 6px; }
+  .channel::after  { top: 6px; right: 6px; }
+
+  /* Channel icon */
+  .ch-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, var(--walnut-surf) 0%, var(--walnut) 100%);
+    border: 2px solid var(--brass-dim);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.3rem;
+    box-shadow:
+      0 2px 8px rgba(0,0,0,0.5),
+      inset 0 1px 0 rgba(212,168,67,0.1);
+    flex-shrink: 0;
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+
+  .channel.active .ch-icon {
+    border-color: var(--brass);
+    box-shadow: 0 2px 12px rgba(0,0,0,0.5), 0 0 16px rgba(184,115,51,0.3), inset 0 1px 0 rgba(212,168,67,0.2);
+  }
+
+  /* Channel label */
+  .ch-label {
+    font-family: 'Courier New', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    text-align: center;
+    transition: color 0.3s;
+  }
+
+  .channel.active .ch-label { color: var(--text-mid); }
+
+  /* VU meter mini */
+  .ch-vu {
+    display: flex;
+    gap: 2px;
+    align-items: flex-end;
+    height: 20px;
+  }
+
+  .ch-vu-bar {
+    width: 5px;
+    border-radius: 1px 1px 0 0;
+    background: var(--walnut-lite);
+    border: 1px solid rgba(0,0,0,0.3);
+    transition: height 0.06s, background 0.06s;
+    min-height: 2px;
+  }
+
+  /* Vertical fader track */
+  .fader-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .fader-track {
+    position: relative;
+    width: 28px;
+    height: 120px;
+    background: linear-gradient(180deg, var(--walnut) 0%, var(--walnut-surf) 100%);
+    border: 1px solid var(--brass-dim);
+    border-radius: 3px;
+    box-shadow: inset 0 2px 6px rgba(0,0,0,0.6), 0 1px 0 rgba(212,168,67,0.1);
+    cursor: ns-resize;
+    touch-action: none;
+  }
+
+  .fader-fill {
+    position: absolute;
+    bottom: 0;
+    left: 2px;
+    right: 2px;
+    border-radius: 2px;
+    transition: height 0.02s;
+    background: linear-gradient(180deg, var(--copper) 0%, var(--brass) 60%, var(--brass-dim) 100%);
+    box-shadow: 0 0 8px rgba(184,115,51,0.4);
+  }
+
+  .fader-notch {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 22px;
+    height: 16px;
+    border-radius: 3px;
+    background: linear-gradient(135deg, #c8a06a 0%, #7a4d22 60%, #3a2814 100%);
+    border: 1px solid var(--brass);
+    box-shadow:
+      0 2px 6px rgba(0,0,0,0.6),
+      inset 0 1px 0 rgba(240,200,96,0.3),
+      inset 0 -1px 0 rgba(0,0,0,0.3);
+    cursor: ns-resize;
+    touch-action: none;
+    z-index: 2;
+    transition: box-shadow 0.15s;
+  }
+
+  .fader-notch::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 44px;
+    height: 44px;
+  }
+
+  .fader-notch::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%,-50%);
+    width: 14px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--copper-lite), transparent);
+    border-radius: 1px;
+  }
+
+  .fader-notch:hover, .fader-notch.dragging {
+    box-shadow:
+      0 3px 10px rgba(0,0,0,0.7),
+      0 0 16px rgba(184,115,51,0.4),
+      inset 0 1px 0 rgba(240,200,96,0.4),
+      inset 0 -1px 0 rgba(0,0,0,0.3);
+  }
+
+  /* Level readout */
+  .ch-readout {
+    font-family: 'Courier New', monospace;
+    font-size: 0.62rem;
+    color: var(--amber);
+    text-shadow: 0 0 8px var(--amber-glow);
+    letter-spacing: 0.05em;
+    min-width: 36px;
+    text-align: center;
+    background: var(--walnut);
+    border: 1px solid var(--brass-dim);
+    border-radius: 2px;
+    padding: 2px 4px;
+  }
+
+  /* ============================================================
+     BOTTOM ORNAMENT STRIP
+  ============================================================ */
+  .ornament-strip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    padding: 10px 16px;
+    border-top: 1px solid var(--brass-dim);
+    margin-top: 10px;
+  }
+
+  .ornament-strip-line {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--brass-dim), transparent);
+  }
+
+  .ornament-strip-center {
+    font-size: 1.2rem;
+    color: var(--brass-dim);
+    padding: 0 16px;
+    letter-spacing: 0.3em;
+  }
+
+  /* ============================================================
+     TOOLTIP
+  ============================================================ */
+  .start-hint {
+    position: fixed;
+    bottom: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(26,18,8,0.92);
+    border: 1px solid var(--brass);
+    border-radius: 6px;
+    padding: 10px 20px;
+    font-family: 'Courier New', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    color: var(--copper);
+    text-align: center;
+    z-index: 100;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.7), 0 0 20px rgba(184,115,51,0.2);
+    pointer-events: none;
+    animation: hintIn 0.5s 1.5s both, hintOut 0.5s 5s both;
+    white-space: nowrap;
+  }
+
+  @keyframes hintIn {
+    from { opacity: 0; transform: translateX(-50%) translateY(10px); }
+    to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+  }
+
+  @keyframes hintOut {
+    from { opacity: 1; }
+    to   { opacity: 0; pointer-events: none; }
+  }
+
+  /* ============================================================
+     FOOTER
+  ============================================================ */
+  footer {
+    text-align: center;
+    padding: 14px 16px 20px;
+    border-top: 1px solid var(--brass-dim);
+    font-family: 'Courier New', monospace;
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    letter-spacing: 0.08em;
+    margin-top: 4px;
+  }
+
+  footer a {
+    color: var(--brass);
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+
+  footer a:hover { color: var(--copper); }
+
+  /* ============================================================
+     GEAR SVG ANIMATION
+  ============================================================ */
+  @keyframes gearSpin {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+  }
+
+  @keyframes gearSpinRev {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(-360deg); }
+  }
+
+  .gear-svg-a { animation: gearSpin 8s linear infinite; transform-origin: center; }
+  .gear-svg-b { animation: gearSpinRev 5s linear infinite; transform-origin: center; }
+
+  /* ============================================================
+     RESPONSIVE
+  ============================================================ */
+  @media (max-width: 600px) {
+    .channels-grid {
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .channel { padding: 10px 6px 12px; gap: 8px; }
+    .fader-track { height: 90px; width: 24px; }
+    .ch-icon { width: 34px; height: 34px; font-size: 1.1rem; }
+
+    .gear-deco { display: none; }
+
+    .master-bar { padding: 10px 12px; gap: 10px; }
+    .master-section { padding: 6px 10px; }
+    .master-vol-slider { width: 100px; }
+  }
+
+  @media (max-width: 400px) {
+    .channels-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  }
+
+  /* ============================================================
+     GLOW PULSE for active channels
+  ============================================================ */
+  @keyframes vuPulse {
+    0%, 100% { opacity: 0.6; }
+    50% { opacity: 1; }
+  }
+
+  .channel.active .ch-vu { animation: vuPulse 2s ease-in-out infinite; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="header-plate" role="banner">
+
+  <!-- Decorative gear SVG - left -->
+  <div class="gear-deco left" aria-hidden="true">
+    <svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <g class="gear-svg-a">
+        <circle cx="40" cy="40" r="22" stroke="#b87333" stroke-width="3" fill="none"/>
+        <circle cx="40" cy="40" r="10" stroke="#b87333" stroke-width="2" fill="none"/>
+        <!-- Teeth -->
+        <rect x="37" y="10" width="6" height="10" rx="2" fill="#b87333"/>
+        <rect x="37" y="60" width="6" height="10" rx="2" fill="#b87333"/>
+        <rect x="10" y="37" width="10" height="6" rx="2" fill="#b87333"/>
+        <rect x="60" y="37" width="10" height="6" rx="2" fill="#b87333"/>
+        <rect x="19.4" y="19.4" width="6" height="10" rx="2" fill="#b87333" transform="rotate(45 22.4 24.4)"/>
+        <rect x="54.6" y="19.4" width="6" height="10" rx="2" fill="#b87333" transform="rotate(-45 57.6 24.4)"/>
+        <rect x="19.4" y="54.6" width="6" height="10" rx="2" fill="#b87333" transform="rotate(-45 22.4 59.6)"/>
+        <rect x="54.6" y="54.6" width="6" height="10" rx="2" fill="#b87333" transform="rotate(45 57.6 59.6)"/>
+      </g>
+    </svg>
+  </div>
+
+  <!-- Decorative gear SVG - right -->
+  <div class="gear-deco right" aria-hidden="true">
+    <svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <g class="gear-svg-b">
+        <circle cx="40" cy="40" r="18" stroke="#d4a843" stroke-width="3" fill="none"/>
+        <circle cx="40" cy="40" r="7" stroke="#d4a843" stroke-width="2" fill="none"/>
+        <rect x="37.5" y="14" width="5" height="9" rx="2" fill="#d4a843"/>
+        <rect x="37.5" y="57" width="5" height="9" rx="2" fill="#d4a843"/>
+        <rect x="14" y="37.5" width="9" height="5" rx="2" fill="#d4a843"/>
+        <rect x="57" y="37.5" width="9" height="5" rx="2" fill="#d4a843"/>
+        <rect x="21" y="21" width="5" height="9" rx="2" fill="#d4a843" transform="rotate(45 23.5 25.5)"/>
+        <rect x="53" y="21" width="5" height="9" rx="2" fill="#d4a843" transform="rotate(-45 55.5 25.5)"/>
+        <rect x="21" y="53" width="5" height="9" rx="2" fill="#d4a843" transform="rotate(-45 23.5 57.5)"/>
+        <rect x="53" y="53" width="5" height="9" rx="2" fill="#d4a843" transform="rotate(45 55.5 57.5)"/>
+      </g>
+    </svg>
+  </div>
+
+  <div class="app-title">
+    <span class="ornament">⚙</span>
+    Noise&nbsp;Pad
+    <span class="ornament">⚙</span>
+  </div>
+  <div class="app-subtitle">Ambient Sound Mixer · Procedural Engine · Est. MMXXVI</div>
+</header>
+
+<!-- MASTER CONTROLS -->
+<div class="master-bar" role="toolbar" aria-label="Master controls">
+
+  <!-- Play/Pause -->
+  <div class="master-section" style="border-color: var(--brass); padding: 6px 12px;">
+    <button class="play-btn" id="playBtn" aria-label="Play all channels" title="Play / Pause">
+      <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+    </button>
+    <div>
+      <div class="master-label">Engine</div>
+      <div id="statusReadout" style="font-family:'Courier New',monospace;font-size:0.68rem;color:var(--text-dim);margin-top:2px;letter-spacing:0.1em;">STANDBY</div>
+    </div>
+  </div>
+
+  <!-- Master Volume -->
+  <div class="master-section">
+    <div class="master-vol-wrap">
+      <div class="master-label">Master Vol</div>
+      <input type="range" class="master-vol-slider" id="masterVol"
+             min="0" max="100" value="80" step="1"
+             aria-label="Master volume" style="--val:80%">
+      <div class="master-vol-readout" id="masterReadout">080 dB</div>
+    </div>
+  </div>
+
+  <!-- VU meters (decorative + functional) -->
+  <div class="master-section" aria-hidden="true">
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <div class="master-label" style="margin-bottom:2px;">Level</div>
+      <div class="vu-bar-wrap" id="vuL"></div>
+      <div class="vu-bar-wrap" id="vuR"></div>
+    </div>
+  </div>
+
+  <!-- Copy link -->
+  <div class="master-section">
+    <button class="copy-btn" id="copyBtn" aria-label="Copy shareable link">
+      ⚙ Copy Link
+    </button>
+  </div>
+
+</div>
+
+<!-- CHANNEL GRID -->
+<main class="channels-wrapper" role="main" aria-label="Sound channels">
+  <div class="channels-grid" id="channelGrid">
+    <!-- Channels injected by JS -->
+  </div>
+
+  <div class="ornament-strip" aria-hidden="true">
+    <div class="ornament-strip-line"></div>
+    <div class="ornament-strip-center">✦ ⚙ ✦</div>
+    <div class="ornament-strip-line"></div>
+  </div>
+</main>
+
+<div class="start-hint" role="status" aria-live="polite">
+  Press ▶ to start the engine · Drag faders to blend sounds
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <span>Built by <a href="https://builtbycrew.online/" target="_blank" rel="noopener">BuiltByCrew</a> — a new app every day</span>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/BuiltByCrew/noisepad" target="_blank" rel="noopener" aria-label="View source on GitHub">
+    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align:middle">
+      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
+    </svg>
+  </a>
+  &nbsp;·&nbsp;
+  <a href="https://buymeacoffee.com/builtbycrew" target="_blank" rel="noopener">☕ Buy me a coffee</a>
+</footer>
+
+<script>
+(() => {
+  'use strict';
+
+  // ============================================================
+  // CHANNEL DEFINITIONS
+  // ============================================================
+  const CHANNELS = [
+    { id: 'rain',     label: 'Rain',        icon: '🌧',  defaultVol: 60 },
+    { id: 'cafe',     label: 'Café',         icon: '☕',  defaultVol: 0  },
+    { id: 'forest',   label: 'Forest',       icon: '🌿',  defaultVol: 0  },
+    { id: 'fire',     label: 'Fireplace',    icon: '🔥',  defaultVol: 0  },
+    { id: 'white',    label: 'White Noise',  icon: '〰',  defaultVol: 0  },
+    { id: 'ocean',    label: 'Ocean',        icon: '🌊',  defaultVol: 0  },
+    { id: 'thunder',  label: 'Thunder',      icon: '⚡',  defaultVol: 0  },
+    { id: 'keyboard', label: 'Keyboard',     icon: '⌨',  defaultVol: 0  },
+  ];
+
+  // ============================================================
+  // STATE
+  // ============================================================
+  let audioCtx = null;
+  let masterGain = null;
+  let isPlaying = false;
+  const channelNodes = {}; // id → { gainNode, cleanup }
+  const channelVolumes = {}; // id → 0..1
+
+  // Init volumes from defaults
+  CHANNELS.forEach(ch => { channelVolumes[ch.id] = ch.defaultVol / 100; });
+
+  // ============================================================
+  // URL PARAM SERIALIZATION
+  // ============================================================
+  const readUrlParams = () => {
+    try {
+      const hash = window.location.hash.slice(1);
+      if (!hash) return;
+      const params = new URLSearchParams(hash);
+      CHANNELS.forEach(ch => {
+        const v = params.get(ch.id);
+        if (v !== null) {
+          const n = parseFloat(v);
+          if (!isNaN(n) && n >= 0 && n <= 1) {
+            channelVolumes[ch.id] = n;
+          }
+        }
+      });
+      const mv = params.get('master');
+      if (mv !== null) {
+        const n = parseFloat(mv);
+        if (!isNaN(n) && n >= 0 && n <= 1) {
+          const el = document.getElementById('masterVol');
+          if (el) {
+            el.value = Math.round(n * 100);
+            el.style.setProperty('--val', `${Math.round(n * 100)}%`);
+          }
+        }
+      }
+    } catch(e) { /* ignore */ }
+  };
+
+  const buildUrlHash = () => {
+    const params = new URLSearchParams();
+    CHANNELS.forEach(ch => {
+      params.set(ch.id, channelVolumes[ch.id].toFixed(3));
+    });
+    const masterEl = document.getElementById('masterVol');
+    if (masterEl) params.set('master', (masterEl.value / 100).toFixed(3));
+    return params.toString();
+  };
+
+  // ============================================================
+  // AUDIO CONTEXT INIT
+  // ============================================================
+  const initAudio = () => {
+    if (audioCtx) return;
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = document.getElementById('masterVol').value / 100;
+    masterGain.connect(audioCtx.destination);
+  };
+
+  // ============================================================
+  // NOISE BUFFER (shared)
+  // ============================================================
+  let _noiseBuffer = null;
+  const getNoiseBuffer = () => {
+    if (_noiseBuffer) return _noiseBuffer;
+    const sampleRate = audioCtx.sampleRate;
+    const bufLen = sampleRate * 2; // 2 seconds
+    _noiseBuffer = audioCtx.createBuffer(1, bufLen, sampleRate);
+    const data = _noiseBuffer.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) data[i] = Math.random() * 2 - 1;
+    return _noiseBuffer;
+  };
+
+  // Helper: create looping noise source
+  const makeNoiseSource = () => {
+    const src = audioCtx.createBufferSource();
+    src.buffer = getNoiseBuffer();
+    src.loop = true;
+    return src;
+  };
+
+  // ============================================================
+  // SOUND BUILDERS — one per channel
+  // ============================================================
+
+  // --- WHITE NOISE ---
+  const buildWhite = (gainNode) => {
+    const src = makeNoiseSource();
+    src.connect(gainNode);
+    src.start();
+    return { cleanup: () => { try { src.stop(); } catch(e) {} } };
+  };
+
+  // --- RAIN: lowpass filtered noise ---
+  const buildRain = (gainNode) => {
+    const src = makeNoiseSource();
+    const lp = audioCtx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1200;
+    lp.Q.value = 0.8;
+
+    const hp = audioCtx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 200;
+
+    // LFO for rain intensity variation
+    const lfo = audioCtx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = 0.3;
+    const lfoGain = audioCtx.createGain();
+    lfoGain.gain.value = 300;
+    lfo.connect(lfoGain);
+    lfoGain.connect(lp.frequency);
+    lfo.start();
+
+    src.connect(hp);
+    hp.connect(lp);
+    lp.connect(gainNode);
+    src.start();
+
+    return { cleanup: () => {
+      try { src.stop(); lfo.stop(); } catch(e) {}
+    }};
+  };
+
+  // --- OCEAN: sine oscillator with LFO modulation ---
+  const buildOcean = (gainNode) => {
+    const nodes = [];
+    const cleanups = [];
+
+    // Multiple low freq oscillators for waves
+    const waveLayers = [
+      { freq: 0.07, amp: 0.4, lpFreq: 400 },
+      { freq: 0.13, amp: 0.3, lpFreq: 600 },
+      { freq: 0.05, amp: 0.3, lpFreq: 300 },
+    ];
+
+    waveLayers.forEach(({ freq, amp, lpFreq }) => {
+      const src = makeNoiseSource();
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = lpFreq;
+      lp.Q.value = 1.5;
+
+      const waveGain = audioCtx.createGain();
+      waveGain.gain.value = 0;
+
+      const lfo = audioCtx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.value = freq;
+      const lfoG = audioCtx.createGain();
+      lfoG.gain.value = amp;
+      lfo.connect(lfoG);
+      lfoG.connect(waveGain.gain);
+      lfo.start();
+
+      src.connect(lp);
+      lp.connect(waveGain);
+      waveGain.connect(gainNode);
+      src.start();
+
+      cleanups.push(() => { try { src.stop(); lfo.stop(); } catch(e) {} });
+    });
+
+    // Low rumble
+    const rumble = audioCtx.createOscillator();
+    rumble.type = 'sine';
+    rumble.frequency.value = 60;
+    const rumbleG = audioCtx.createGain();
+    rumbleG.gain.value = 0.08;
+    rumble.connect(rumbleG);
+    rumbleG.connect(gainNode);
+    rumble.start();
+    cleanups.push(() => { try { rumble.stop(); } catch(e) {} });
+
+    return { cleanup: () => cleanups.forEach(fn => fn()) };
+  };
+
+  // --- CAFÉ: bandpass filtered noise + occasional tones ---
+  const buildCafe = (gainNode) => {
+    const cleanups = [];
+
+    // Background chatter: multiple bandpass noise layers
+    [400, 800, 1200, 2000].forEach((freq, i) => {
+      const src = makeNoiseSource();
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = freq;
+      bp.Q.value = 1.5 + i * 0.5;
+      const g = audioCtx.createGain();
+      g.gain.value = 0.12 - i * 0.02;
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(gainNode);
+      src.start();
+      cleanups.push(() => { try { src.stop(); } catch(e) {} });
+    });
+
+    // Occasional clinking / ambient tones
+    let cancelled = false;
+    const scheduleRandom = () => {
+      if (cancelled) return;
+      const delay = 1500 + Math.random() * 4000;
+      setTimeout(() => {
+        if (cancelled || !audioCtx) return;
+        try {
+          const freq = [523, 659, 784, 1047][Math.floor(Math.random() * 4)];
+          const osc = audioCtx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = freq * (0.95 + Math.random() * 0.1);
+          const env = audioCtx.createGain();
+          env.gain.setValueAtTime(0, audioCtx.currentTime);
+          env.gain.linearRampToValueAtTime(0.04, audioCtx.currentTime + 0.01);
+          env.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
+          osc.connect(env);
+          env.connect(gainNode);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.45);
+        } catch(e) {}
+        scheduleRandom();
+      }, delay);
+    };
+    scheduleRandom();
+    cleanups.push(() => { cancelled = true; });
+
+    return { cleanup: () => cleanups.forEach(fn => fn()) };
+  };
+
+  // --- FOREST BIRDS: layered oscillators with freq variation ---
+  const buildForest = (gainNode) => {
+    const cleanups = [];
+
+    // Background: gentle wind-like noise
+    const windSrc = makeNoiseSource();
+    const windLp = audioCtx.createBiquadFilter();
+    windLp.type = 'lowpass';
+    windLp.frequency.value = 800;
+    const windGain = audioCtx.createGain();
+    windGain.gain.value = 0.06;
+    windSrc.connect(windLp);
+    windLp.connect(windGain);
+    windGain.connect(gainNode);
+    windSrc.start();
+    cleanups.push(() => { try { windSrc.stop(); } catch(e) {} });
+
+    // Birdsong: scheduled oscillators with chirp envelopes
+    let cancelled = false;
+    const chirpBird = () => {
+      if (cancelled || !audioCtx) return;
+      try {
+        const baseFreq = 1800 + Math.random() * 2400;
+        const chirpCount = 1 + Math.floor(Math.random() * 4);
+        let t = audioCtx.currentTime;
+        for (let i = 0; i < chirpCount; i++) {
+          const osc = audioCtx.createOscillator();
+          osc.type = 'sine';
+          const env = audioCtx.createGain();
+          env.gain.setValueAtTime(0, t);
+          env.gain.linearRampToValueAtTime(0.06, t + 0.02);
+          env.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+          osc.frequency.setValueAtTime(baseFreq, t);
+          osc.frequency.linearRampToValueAtTime(baseFreq * (1.1 + Math.random() * 0.3), t + 0.08);
+          osc.connect(env);
+          env.connect(gainNode);
+          osc.start(t);
+          osc.stop(t + 0.15);
+          t += 0.14 + Math.random() * 0.1;
+        }
+      } catch(e) {}
+    };
+
+    const scheduleChirps = () => {
+      if (cancelled) return;
+      chirpBird();
+      setTimeout(scheduleChirps, 600 + Math.random() * 2400);
+    };
+    scheduleChirps();
+    cleanups.push(() => { cancelled = true; });
+
+    return { cleanup: () => cleanups.forEach(fn => fn()) };
+  };
+
+  // --- FIREPLACE: low-freq filtered noise with flutter LFO ---
+  const buildFire = (gainNode) => {
+    const cleanups = [];
+
+    // Base crackle: highpass noise
+    const crackSrc = makeNoiseSource();
+    const crackHp = audioCtx.createBiquadFilter();
+    crackHp.type = 'highpass';
+    crackHp.frequency.value = 1500;
+    const crackLp = audioCtx.createBiquadFilter();
+    crackLp.type = 'lowpass';
+    crackLp.frequency.value = 4000;
+    const crackGain = audioCtx.createGain();
+    crackGain.gain.value = 0.15;
+    crackSrc.connect(crackHp);
+    crackHp.connect(crackLp);
+    crackLp.connect(crackGain);
+    crackGain.connect(gainNode);
+    crackSrc.start();
+    cleanups.push(() => { try { crackSrc.stop(); } catch(e) {} });
+
+    // Warm rumble: lowpass noise
+    const warmSrc = makeNoiseSource();
+    const warmLp = audioCtx.createBiquadFilter();
+    warmLp.type = 'lowpass';
+    warmLp.frequency.value = 300;
+    warmLp.Q.value = 0.5;
+    const warmGain = audioCtx.createGain();
+    warmGain.gain.value = 0.4;
+
+    // Flutter LFO
+    const flutterLfo = audioCtx.createOscillator();
+    flutterLfo.type = 'sawtooth';
+    flutterLfo.frequency.value = 8;
+    const flutterLfoG = audioCtx.createGain();
+    flutterLfoG.gain.value = 0.15;
+    flutterLfo.connect(flutterLfoG);
+    flutterLfoG.connect(warmGain.gain);
+    flutterLfo.start();
+
+    warmSrc.connect(warmLp);
+    warmLp.connect(warmGain);
+    warmGain.connect(gainNode);
+    warmSrc.start();
+
+    cleanups.push(() => {
+      try { warmSrc.stop(); flutterLfo.stop(); } catch(e) {}
+    });
+
+    // Occasional random crackle pops
+    let cancelled = false;
+    const schedulePop = () => {
+      if (cancelled || !audioCtx) return;
+      setTimeout(() => {
+        if (cancelled || !audioCtx) return;
+        try {
+          const src = makeNoiseSource();
+          const hp = audioCtx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.value = 2000 + Math.random() * 4000;
+          const env = audioCtx.createGain();
+          env.gain.setValueAtTime(0.3, audioCtx.currentTime);
+          env.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.05);
+          src.connect(hp);
+          hp.connect(env);
+          env.connect(gainNode);
+          src.start();
+          src.stop(audioCtx.currentTime + 0.06);
+        } catch(e) {}
+        if (!cancelled) schedulePop();
+      }, 200 + Math.random() * 1200);
+    };
+    schedulePop();
+    cleanups.push(() => { cancelled = true; });
+
+    return { cleanup: () => cleanups.forEach(fn => fn()) };
+  };
+
+  // --- THUNDER: occasional rumble bursts from filtered noise ---
+  const buildThunder = (gainNode) => {
+    const cleanups = [];
+
+    // Distant constant low rumble
+    const distantSrc = makeNoiseSource();
+    const distantLp = audioCtx.createBiquadFilter();
+    distantLp.type = 'lowpass';
+    distantLp.frequency.value = 120;
+    const distantG = audioCtx.createGain();
+    distantG.gain.value = 0.12;
+
+    // Distant rumble LFO
+    const rumbleLfo = audioCtx.createOscillator();
+    rumbleLfo.type = 'sine';
+    rumbleLfo.frequency.value = 0.1;
+    const rumbleLfoG = audioCtx.createGain();
+    rumbleLfoG.gain.value = 0.06;
+    rumbleLfo.connect(rumbleLfoG);
+    rumbleLfoG.connect(distantG.gain);
+    rumbleLfo.start();
+
+    distantSrc.connect(distantLp);
+    distantLp.connect(distantG);
+    distantG.connect(gainNode);
+    distantSrc.start();
+
+    cleanups.push(() => {
+      try { distantSrc.stop(); rumbleLfo.stop(); } catch(e) {}
+    });
+
+    // Occasional thunder strikes
+    let cancelled = false;
+    const scheduleThunder = () => {
+      if (cancelled || !audioCtx) return;
+      const delay = 4000 + Math.random() * 12000;
+      setTimeout(() => {
+        if (cancelled || !audioCtx) return;
+        try {
+          const t = audioCtx.currentTime;
+          const burstSrc = makeNoiseSource();
+          const burstLp = audioCtx.createBiquadFilter();
+          burstLp.type = 'lowpass';
+          burstLp.frequency.value = 200;
+          const env = audioCtx.createGain();
+          env.gain.setValueAtTime(0, t);
+          env.gain.linearRampToValueAtTime(0.9, t + 0.05);
+          env.gain.exponentialRampToValueAtTime(0.001, t + 3.5);
+          burstSrc.connect(burstLp);
+          burstLp.connect(env);
+          env.connect(gainNode);
+          burstSrc.start(t);
+          burstSrc.stop(t + 4);
+        } catch(e) {}
+        if (!cancelled) scheduleThunder();
+      }, delay);
+    };
+    scheduleThunder();
+    cleanups.push(() => { cancelled = true; });
+
+    return { cleanup: () => cleanups.forEach(fn => fn()) };
+  };
+
+  // --- KEYBOARD: periodic click synthesis ---
+  const buildKeyboard = (gainNode) => {
+    let cancelled = false;
+
+    const scheduleClick = () => {
+      if (cancelled || !audioCtx) return;
+      // Random timing: bursts of typing, then pauses
+      const burst = Math.random() < 0.7;
+      const delay = burst ? 60 + Math.random() * 160 : 400 + Math.random() * 1500;
+
+      setTimeout(() => {
+        if (cancelled || !audioCtx) return;
+        try {
+          const t = audioCtx.currentTime;
+          // Key click: short noise burst
+          const clickSrc = audioCtx.createBufferSource();
+          const clickBuf = audioCtx.createBuffer(1, Math.ceil(audioCtx.sampleRate * 0.015), audioCtx.sampleRate);
+          const data = clickBuf.getChannelData(0);
+          for (let i = 0; i < data.length; i++) {
+            data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+          }
+          clickSrc.buffer = clickBuf;
+
+          const hp = audioCtx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.value = 800 + Math.random() * 1200;
+
+          const env = audioCtx.createGain();
+          env.gain.setValueAtTime(0.3 + Math.random() * 0.2, t);
+          env.gain.exponentialRampToValueAtTime(0.001, t + 0.02);
+
+          clickSrc.connect(hp);
+          hp.connect(env);
+          env.connect(gainNode);
+          clickSrc.start(t);
+        } catch(e) {}
+        if (!cancelled) scheduleClick();
+      }, delay);
+    };
+
+    scheduleClick();
+
+    return { cleanup: () => { cancelled = true; } };
+  };
+
+  // Builder map
+  const BUILDERS = {
+    white:    buildWhite,
+    rain:     buildRain,
+    ocean:    buildOcean,
+    cafe:     buildCafe,
+    forest:   buildForest,
+    fire:     buildFire,
+    thunder:  buildThunder,
+    keyboard: buildKeyboard,
+  };
+
+  // ============================================================
+  // CHANNEL MANAGEMENT
+  // ============================================================
+  const startChannel = (id) => {
+    if (channelNodes[id]) return;
+    if (!audioCtx) return;
+
+    const gainNode = audioCtx.createGain();
+    gainNode.gain.value = channelVolumes[id];
+    gainNode.connect(masterGain);
+
+    const builder = BUILDERS[id];
+    if (!builder) return;
+
+    const { cleanup } = builder(gainNode);
+    channelNodes[id] = { gainNode, cleanup };
+  };
+
+  const stopChannel = (id) => {
+    const node = channelNodes[id];
+    if (!node) return;
+    try { node.cleanup(); } catch(e) {}
+    try { node.gainNode.disconnect(); } catch(e) {}
+    delete channelNodes[id];
+  };
+
+  const startAll = () => {
+    initAudio();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    CHANNELS.forEach(ch => startChannel(ch.id));
+    isPlaying = true;
+    updatePlayUI();
+  };
+
+  const stopAll = () => {
+    CHANNELS.forEach(ch => stopChannel(ch.id));
+    isPlaying = false;
+    updatePlayUI();
+  };
+
+  const updateChannelGain = (id, value) => {
+    channelVolumes[id] = value;
+    const node = channelNodes[id];
+    if (node) {
+      node.gainNode.gain.setTargetAtTime(value, audioCtx.currentTime, 0.05);
+    }
+    // Update active state
+    const strip = document.querySelector(`.channel[data-id="${id}"]`);
+    if (strip) {
+      strip.classList.toggle('active', value > 0 && isPlaying);
+    }
+    // Update readout
+    const readout = document.querySelector(`.channel[data-id="${id}"] .ch-readout`);
+    if (readout) {
+      readout.textContent = `${Math.round(value * 100).toString().padStart(3,'0')}%`;
+    }
+    // Update fader visual
+    updateFaderVisual(id, value);
+  };
+
+  // ============================================================
+  // FADER VISUAL UPDATE
+  // ============================================================
+  const updateFaderVisual = (id, value) => {
+    const track = document.querySelector(`.channel[data-id="${id}"] .fader-track`);
+    if (!track) return;
+    const trackH = track.clientHeight;
+    const notch = track.querySelector('.fader-notch');
+    const fill  = track.querySelector('.fader-fill');
+    if (!notch || !fill) return;
+
+    const notchH = notch.offsetHeight;
+    const usable = trackH - notchH;
+    const pos = usable * (1 - value); // 0 = top (max), usable = bottom (min)
+
+    notch.style.top = `${pos}px`;
+    fill.style.height = `${value * 100}%`;
+  };
+
+  // ============================================================
+  // PLAY/PAUSE UI
+  // ============================================================
+  const playIcon  = `<path d="M8 5v14l11-7z"/>`;
+  const pauseIcon = `<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>`;
+
+  const updatePlayUI = () => {
+    const btn = document.getElementById('playBtn');
+    const icon = document.getElementById('playIcon');
+    const status = document.getElementById('statusReadout');
+
+    if (isPlaying) {
+      btn.classList.add('playing');
+      icon.innerHTML = pauseIcon;
+      btn.setAttribute('aria-label', 'Pause all channels');
+      status.textContent = 'RUNNING';
+      status.style.color = 'var(--amber)';
+      status.style.textShadow = '0 0 8px var(--amber-glow)';
+    } else {
+      btn.classList.remove('playing');
+      icon.innerHTML = playIcon;
+      btn.setAttribute('aria-label', 'Play all channels');
+      status.textContent = 'STANDBY';
+      status.style.color = 'var(--text-dim)';
+      status.style.textShadow = 'none';
+    }
+
+    // Update all channel active states
+    CHANNELS.forEach(ch => {
+      const strip = document.querySelector(`.channel[data-id="${ch.id}"]`);
+      if (strip) {
+        strip.classList.toggle('active', channelVolumes[ch.id] > 0 && isPlaying);
+      }
+    });
+  };
+
+  // ============================================================
+  // VU METER ANIMATION
+  // ============================================================
+  const VU_COUNT = 12;
+  const VU_COLORS = [
+    '#3a7a3a','#3a7a3a','#3a7a3a','#3a7a3a',
+    '#3a7a3a','#7a7a3a','#7a7a3a','#7a7a3a',
+    '#b8843a','#b8843a','#b87333','#cc4444'
+  ];
+
+  const buildVU = (containerId) => {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    el.innerHTML = '';
+    for (let i = 0; i < VU_COUNT; i++) {
+      const seg = document.createElement('div');
+      seg.className = 'vu-segment';
+      seg.style.background = VU_COLORS[i];
+      el.appendChild(seg);
+    }
+  };
+
+  let vuAnimFrame = null;
+  let vuLevel = 0;
+
+  const animateVU = () => {
+    vuAnimFrame = requestAnimationFrame(animateVU);
+
+    if (!isPlaying) {
+      // Decay
+      vuLevel *= 0.92;
+    } else {
+      // Simulate level from channel volumes
+      let totalPower = 0;
+      CHANNELS.forEach(ch => {
+        totalPower += channelVolumes[ch.id] * channelVolumes[ch.id];
+      });
+      const masterV = document.getElementById('masterVol');
+      const masterMul = masterV ? masterV.value / 100 : 0.8;
+      const target = Math.min(1, Math.sqrt(totalPower / CHANNELS.length) * masterMul * 1.5 + Math.random() * 0.08);
+      vuLevel += (target - vuLevel) * 0.15;
+    }
+
+    // Update both VU bars with slight stereo variation
+    ['vuL','vuR'].forEach((id, side) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const segments = el.querySelectorAll('.vu-segment');
+      const levelWithVariation = Math.max(0, vuLevel + (Math.random() - 0.5) * 0.06);
+      const litCount = Math.round(levelWithVariation * VU_COUNT);
+      segments.forEach((seg, i) => {
+        seg.style.background = i < litCount ? VU_COLORS[i] : 'var(--walnut-lite)';
+        seg.style.boxShadow = i < litCount ? `0 0 4px ${VU_COLORS[i]}80` : 'none';
+      });
+    });
+
+    // Update mini channel VU meters
+    CHANNELS.forEach(ch => {
+      if (!isPlaying || channelVolumes[ch.id] === 0) {
+        const bars = document.querySelectorAll(`.channel[data-id="${ch.id}"] .ch-vu-bar`);
+        bars.forEach(b => { b.style.height = '2px'; b.style.background = 'var(--walnut-lite)'; });
+        return;
+      }
+      const bars = document.querySelectorAll(`.channel[data-id="${ch.id}"] .ch-vu-bar`);
+      bars.forEach((b, i) => {
+        const level = Math.max(0, channelVolumes[ch.id] * (0.6 + Math.random() * 0.6));
+        const maxH = 18;
+        const barsN = bars.length;
+        const barLevel = level * (1 - i / barsN * 0.3) + (Math.random() - 0.5) * 0.1;
+        const h = Math.max(2, barLevel * maxH);
+        b.style.height = `${h}px`;
+        const lit = barLevel > 0.1;
+        b.style.background = lit
+          ? (barLevel > 0.8 ? '#cc4444' : barLevel > 0.6 ? '#b8843a' : '#b87333')
+          : 'var(--walnut-lite)';
+      });
+    });
+  };
+
+  // ============================================================
+  // DRAG FADER
+  // ============================================================
+  const makeDraggable = (trackEl, id) => {
+    let dragging = false;
+    let startY = 0;
+    let startValue = 0;
+    const notch = trackEl.querySelector('.fader-notch');
+
+    const getTrackUsable = () => trackEl.clientHeight - notch.offsetHeight;
+
+    const valueFromY = (y) => {
+      const usable = getTrackUsable();
+      if (usable === 0) return 0;
+      const raw = 1 - (y / usable);
+      return Math.max(0, Math.min(1, raw));
+    };
+
+    const handleStart = (e) => {
+      dragging = true;
+      notch.classList.add('dragging');
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      startY = clientY;
+      startValue = channelVolumes[id];
+      e.preventDefault();
+    };
+
+    const handleMove = (e) => {
+      if (!dragging) return;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      const delta = clientY - startY;
+      const usable = getTrackUsable();
+      const valueDelta = -(delta / usable);
+      const newValue = Math.max(0, Math.min(1, startValue + valueDelta));
+      updateChannelGain(id, newValue);
+      e.preventDefault();
+    };
+
+    const handleEnd = () => {
+      if (!dragging) return;
+      dragging = false;
+      notch.classList.remove('dragging');
+    };
+
+    // Mouse events
+    notch.addEventListener('mousedown', handleStart);
+    trackEl.addEventListener('mousedown', (e) => {
+      if (e.target === notch) return;
+      // Click on track: jump to position
+      const rect = trackEl.getBoundingClientRect();
+      const relY = e.clientY - rect.top - notch.offsetHeight / 2;
+      const val = valueFromY(relY);
+      updateChannelGain(id, val);
+      startY = e.clientY;
+      startValue = channelVolumes[id];
+      dragging = true;
+      notch.classList.add('dragging');
+    });
+
+    // Touch events
+    notch.addEventListener('touchstart', handleStart, { passive: false });
+    trackEl.addEventListener('touchstart', (e) => {
+      if (e.target === notch) return;
+      const rect = trackEl.getBoundingClientRect();
+      const relY = e.touches[0].clientY - rect.top - notch.offsetHeight / 2;
+      const val = valueFromY(relY);
+      updateChannelGain(id, val);
+      startY = e.touches[0].clientY;
+      startValue = channelVolumes[id];
+      dragging = true;
+      notch.classList.add('dragging');
+    }, { passive: false });
+
+    document.addEventListener('mousemove', handleMove);
+    document.addEventListener('mouseup', handleEnd);
+    document.addEventListener('touchmove', handleMove, { passive: false });
+    document.addEventListener('touchend', handleEnd);
+  };
+
+  // ============================================================
+  // BUILD CHANNEL STRIPS
+  // ============================================================
+  const buildChannelStrips = () => {
+    const grid = document.getElementById('channelGrid');
+    if (!grid) return;
+
+    CHANNELS.forEach(ch => {
+      const strip = document.createElement('div');
+      strip.className = 'channel';
+      strip.setAttribute('data-id', ch.id);
+      strip.setAttribute('role', 'group');
+      strip.setAttribute('aria-label', `${ch.label} channel`);
+
+      const pct = Math.round(channelVolumes[ch.id] * 100);
+
+      strip.innerHTML = `
+        <div class="ch-icon" aria-hidden="true">${ch.icon}</div>
+        <div class="ch-label">${ch.label}</div>
+        <div class="ch-vu" aria-hidden="true">
+          ${[...Array(5)].map(() => `<div class="ch-vu-bar" style="height:2px"></div>`).join('')}
+        </div>
+        <div class="fader-wrap" aria-label="${ch.label} volume fader">
+          <div class="fader-track" role="slider"
+               aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"
+               aria-label="${ch.label} level">
+            <div class="fader-fill" style="height:${pct}%"></div>
+            <div class="fader-notch" style="top:${(1 - channelVolumes[ch.id]) * 100}%" tabindex="0"
+                 aria-label="Drag to adjust ${ch.label} volume"></div>
+          </div>
+        </div>
+        <div class="ch-readout">${pct.toString().padStart(3,'0')}%</div>
+      `;
+
+      grid.appendChild(strip);
+
+      // Set initial notch position correctly after render
+      requestAnimationFrame(() => {
+        updateFaderVisual(ch.id, channelVolumes[ch.id]);
+      });
+
+      // Attach drag
+      const track = strip.querySelector('.fader-track');
+      makeDraggable(track, ch.id);
+
+      // Keyboard support for notch
+      const notch = strip.querySelector('.fader-notch');
+      notch.addEventListener('keydown', (e) => {
+        const step = e.shiftKey ? 0.1 : 0.05;
+        let val = channelVolumes[ch.id];
+        if (e.key === 'ArrowUp')   { val = Math.min(1, val + step); e.preventDefault(); }
+        if (e.key === 'ArrowDown') { val = Math.max(0, val - step); e.preventDefault(); }
+        updateChannelGain(ch.id, val);
+      });
+    });
+  };
+
+  // ============================================================
+  // MASTER VOLUME
+  // ============================================================
+  const masterVolEl = document.getElementById('masterVol');
+  masterVolEl.addEventListener('input', () => {
+    const v = masterVolEl.value / 100;
+    masterVolEl.style.setProperty('--val', `${masterVolEl.value}%`);
+    document.getElementById('masterReadout').textContent =
+      `${masterVolEl.value.toString().padStart(3,'0')} dB`;
+    if (masterGain) {
+      masterGain.gain.setTargetAtTime(v, audioCtx.currentTime, 0.05);
+    }
+  });
+
+  // ============================================================
+  // PLAY BUTTON
+  // ============================================================
+  document.getElementById('playBtn').addEventListener('click', () => {
+    if (isPlaying) {
+      stopAll();
+    } else {
+      startAll();
+    }
+  });
+
+  // ============================================================
+  // COPY LINK
+  // ============================================================
+  document.getElementById('copyBtn').addEventListener('click', () => {
+    const hash = buildUrlHash();
+    const url = `${window.location.origin}${window.location.pathname}#${hash}`;
+    const btn = document.getElementById('copyBtn');
+
+    const fallback = () => {
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    };
+
+    try {
+      (navigator.clipboard?.writeText(url) || Promise.reject())
+        .catch(fallback);
+    } catch(e) { fallback(); }
+
+    // Write hash to URL
+    history.replaceState(null, '', `#${hash}`);
+
+    // Feedback
+    btn.textContent = '✓ Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = '⚙ Copy Link';
+      btn.classList.remove('copied');
+    }, 2000);
+  });
+
+  // ============================================================
+  // INIT
+  // ============================================================
+  const init = () => {
+    // Read URL params first (before building strips)
+    readUrlParams();
+
+    // Build VU bars
+    buildVU('vuL');
+    buildVU('vuR');
+
+    // Build channel strips
+    buildChannelStrips();
+
+    // Start VU animation loop
+    animateVU();
+
+    // Update master vol readout
+    const mv = masterVolEl.value;
+    document.getElementById('masterReadout').textContent = `${mv.toString().padStart(3,'0')} dB`;
+    masterVolEl.style.setProperty('--val', `${mv}%`);
+
+    // If URL has params with non-zero values, auto-start (with user gesture needed)
+    // Just ensure the hint is visible
+  };
+
+  // Wait for DOM
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
+  // Resize: re-sync fader positions
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      CHANNELS.forEach(ch => updateFaderVisual(ch.id, channelVolumes[ch.id]));
+    }, 100);
+  });
+
+})();
+</script>
+</body>
+</html>
